@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Monte Universo — Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
+    <script>
+      window.firebaseConfig = {
+        apiKey: "%VITE_FIREBASE_API_KEY%",
+        authDomain: "%VITE_FIREBASE_AUTH_DOMAIN%",
+        projectId: "%VITE_FIREBASE_PROJECT_ID%",
+        storageBucket: "%VITE_FIREBASE_STORAGE_BUCKET%",
+        messagingSenderId: "%VITE_FIREBASE_MESSAGING_SENDER_ID%",
+        appId: "%VITE_FIREBASE_APP_ID%",
+        measurementId: "%VITE_FIREBASE_MEASUREMENT_ID%"
+      };
+    </script>
+    <script src="firebase-config.js"></script>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --font: 'Space Grotesk', sans-serif;
+            --mono: 'Space Mono', monospace;
+            --bg: #000;
+            --card: rgba(12,12,14,0.95);
+            --border: rgba(255,255,255,0.07);
+            --text: #e4e4e7;
+            --muted: #52525b;
+            --accent: #6366f1;
+            --green: #10b981;
+            --yellow: #f59e0b;
+            --red: #ef4444;
+        }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            min-height: 100dvh;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* ── PIN GATE ─────────────────────────────── */
+        #pin-gate {
+            position: fixed; inset: 0; z-index: 100;
+            background: #000;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 0;
+        }
+        .pin-logo { width: 110px; margin-bottom: 6px; filter: drop-shadow(0 0 24px rgba(99,102,241,0.45)); }
+        .pin-subtitle { font-size: 9px; font-weight: 900; letter-spacing: 0.28em; color: var(--accent); text-transform: uppercase; margin-bottom: 36px; }
+
+        .pin-dots { display: flex; gap: 16px; margin-bottom: 44px; }
+        .pin-dot {
+            width: 15px; height: 15px; border-radius: 50%;
+            border: 2px solid rgba(99,102,241,0.3);
+            transition: all 0.2s;
+        }
+        .pin-dot.filled  { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 14px rgba(99,102,241,0.6); }
+        .pin-dot.error   { background: var(--red); border-color: var(--red); animation: shake 0.35s ease; }
+
+        .numpad {
+            display: grid; grid-template-columns: repeat(3, 76px);
+            gap: 12px;
+        }
+        .numkey {
+            width: 76px; height: 76px; border-radius: 50%;
+            background: rgba(255,255,255,0.055);
+            border: 1px solid rgba(255,255,255,0.08);
+            font-size: 22px; font-weight: 700; font-family: var(--font);
+            color: var(--text); cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.12s, transform 0.1s;
+            user-select: none;
+        }
+        .numkey:active { background: rgba(99,102,241,0.28); transform: scale(0.92); }
+        .numkey.del { font-size: 18px; color: var(--muted); }
+        .pin-footer { font-size: 9px; color: #27272a; margin-top: 36px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+
+        /* ── DASHBOARD ────────────────────────────── */
+        #admin-panel { display: none; flex-direction: column; min-height: 100dvh; }
+        #admin-panel.active { display: flex; }
+
+        /* Header */
+        #dash-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 18px 20px 12px;
+            border-bottom: 1px solid var(--border);
+            position: sticky; top: 0; z-index: 30;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(20px);
+        }
+        #dash-header h1 { font-size: 17px; font-weight: 900; text-transform: uppercase; letter-spacing: -0.02em; }
+        #dash-header small { font-size: 8px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.22em; display: block; margin-bottom: 2px; }
+        .icon-btn { background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 10px; padding: 8px; cursor: pointer; color: var(--muted); display: flex; align-items: center; justify-content: center; transition: color 0.2s; }
+        .icon-btn:hover { color: var(--text); }
+
+        /* Tab content */
+        #dash-content { flex: 1; overflow-y: auto; padding: 16px 16px 96px; }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; animation: fadeUp 0.25s ease; }
+
+        /* Bottom nav */
+        #admin-nav {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: rgba(4,4,6,0.96); backdrop-filter: blur(24px);
+            border-top: 1px solid var(--border);
+            display: flex; z-index: 30;
+            padding-bottom: env(safe-area-inset-bottom, 0);
+        }
+        .nav-tab {
+            flex: 1; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            padding: 10px 4px 12px; cursor: pointer;
+            color: var(--muted); gap: 3px; transition: color 0.2s;
+            background: none; border: none; font-family: var(--font);
+        }
+        .nav-tab svg { width: 19px; height: 19px; }
+        .nav-tab span { font-size: 8px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.07em; }
+        .nav-tab.active { color: var(--accent); }
+
+        /* Cards */
+        .card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 20px; padding: 18px;
+            margin-bottom: 12px;
+        }
+        .card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+        .card-icon { padding: 9px; border-radius: 11px; display: flex; align-items: center; justify-content: center; }
+        .card-icon svg { width: 18px; height: 18px; display: block; }
+        .card-title { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; }
+        .card-sub { font-size: 9px; color: var(--muted); margin-top: 1px; }
+
+        /* Inputs */
+        .g-input {
+            background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+            border-radius: 12px; padding: 12px 14px;
+            color: var(--text); width: 100%; outline: none;
+            font-size: 13px; font-family: var(--font);
+            transition: border-color 0.2s;
+        }
+        .g-input:focus { border-color: var(--accent); }
+        .g-input::placeholder { color: #3f3f46; }
+        textarea.g-input { resize: none; }
+
+        /* Buttons */
+        .btn {
+            border: none; cursor: pointer; font-family: var(--font);
+            font-weight: 900; text-transform: uppercase; letter-spacing: 0.09em;
+            border-radius: 12px; padding: 13px 18px; font-size: 11px;
+            width: 100%; transition: all 0.15s;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background: var(--accent); color: #fff; }
+        .btn-primary:hover { background: #4f46e5; }
+        .btn-ghost { background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--muted); }
+        .btn-sm { padding: 6px 12px; font-size: 10px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; border: none; border-radius: 8px; cursor: pointer; font-family: var(--font); transition: all 0.12s; }
+        .btn-sm:active { transform: scale(0.92); }
+
+        /* Student rows */
+        .s-row { display: flex; align-items: center; gap: 10px; padding: 11px 12px; background: rgba(255,255,255,0.025); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 7px; }
+        .s-name { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .s-email { font-size: 8px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .s-pass { font-size: 10px; font-weight: 700; font-family: var(--mono); color: #818cf8; background: rgba(99,102,241,0.1); padding: 3px 8px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; }
+        .s-pts { font-size: 14px; font-weight: 900; color: var(--green); min-width: 36px; text-align: right; flex-shrink: 0; }
+
+        /* Responsive Grids */
+        #validacoes-list, #ranking-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 12px;
+        }
+
+        /* Sky buttons */
+        .sky-btn {
+            display: flex; align-items: center; gap: 14px;
+            padding: 16px; border-radius: 16px; border: 1px solid;
+            cursor: pointer; background: none; font-family: var(--font);
+            width: 100%; text-align: left; transition: all 0.2s;
+        }
+        .sky-btn:active { transform: scale(0.98); }
+        .sky-btn.active-sky { transform: scale(1.02); outline: 2px solid currentColor; outline-offset: 2px; }
+        .sky-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+
+        /* PIN display */
+        .pin-big { font-size: 48px; font-weight: 900; font-family: var(--mono); letter-spacing: 0.28em; text-align: center; padding: 28px; background: rgba(0,0,0,0.5); border-radius: 16px; border: 1px solid rgba(139,92,246,0.15); color: #c4b5fd; text-shadow: 0 0 30px rgba(139,92,246,0.4); }
+
+        /* WhatsApp area */
+        .wa-area { background: rgba(16,185,129,0.07); border: 1px solid rgba(16,185,129,0.2); border-radius: 12px; padding: 12px; margin-top: 10px; display: none; }
+        .wa-msg { font-size: 9px; color: #6ee7b7; line-height: 1.7; white-space: pre-wrap; margin-bottom: 10px; }
+
+        /* Notice active */
+        .notice-live { background: rgba(99,102,241,0.07); border: 1px solid rgba(99,102,241,0.22); border-radius: 12px; padding: 12px; margin-top: 10px; display: none; }
+
+        /* Dividers */
+        .divider { height: 1px; background: var(--border); margin: 12px 0; }
+        .section-label { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.15em; color: var(--muted); margin-bottom: 10px; }
+
+        /* Animations */
+        @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-10px)} 75%{transform:translateX(10px)} }
+        @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+    </style>
+</head>
+
+<body>
+
+<!-- ═══════════════════════ PIN GATE ═══════════════════════ -->
+<div id="pin-gate">
+    <img src="Logo_trans.png" class="pin-logo" alt="Monte Universo" onerror="this.style.display='none'">
+    <p class="pin-subtitle">Acesso Admin</p>
+
+    <div class="pin-dots">
+        <div class="pin-dot" id="pd-0"></div>
+        <div class="pin-dot" id="pd-1"></div>
+        <div class="pin-dot" id="pd-2"></div>
+        <div class="pin-dot" id="pd-3"></div>
+    </div>
+
+    <div class="numpad">
+        <button class="numkey" onclick="pinInsert('1')">1</button>
+        <button class="numkey" onclick="pinInsert('2')">2</button>
+        <button class="numkey" onclick="pinInsert('3')">3</button>
+        <button class="numkey" onclick="pinInsert('4')">4</button>
+        <button class="numkey" onclick="pinInsert('5')">5</button>
+        <button class="numkey" onclick="pinInsert('6')">6</button>
+        <button class="numkey" onclick="pinInsert('7')">7</button>
+        <button class="numkey" onclick="pinInsert('8')">8</button>
+        <button class="numkey" onclick="pinInsert('9')">9</button>
+        <button class="numkey del" onclick="pinClear()">✕</button>
+        <button class="numkey" onclick="pinInsert('0')">0</button>
+        <button class="numkey del" onclick="pinDelete()">⌫</button>
+    </div>
+
+    <p class="pin-footer">Monte Universo Admin · v2.0</p>
+</div>
+
+<!-- ═══════════════════════ DASHBOARD ═══════════════════════ -->
+<div id="admin-panel">
+
+    <!-- Header -->
+    <div id="dash-header">
+        <div>
+            <small>Monte Universo</small>
+            <h1>Admin Hub</h1>
+        </div>
+        <button class="icon-btn" onclick="adminLogout()" title="Sair">
+            <i data-lucide="log-out" style="width:17px;height:17px;"></i>
+        </button>
+    </div>
+
+    <!-- Content -->
+    <div id="dash-content">
+
+        <!-- ── TAB: ALUNOS ─────────────────────────────── -->
+        <div class="tab-panel active" id="tab-alunos">
+
+            <!-- Cadastro -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon" style="background:rgba(99,102,241,0.18);">
+                        <i data-lucide="user-plus" style="color:#818cf8;"></i>
+                    </div>
+                    <div>
+                        <p class="card-title">Cadastrar Aluno</p>
+                        <p class="card-sub">Gera senha e envia pelo WhatsApp</p>
+                    </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    <input id="new-name"  type="text"  class="g-input" placeholder="Nome Completo">
+                    <input id="new-email" type="email" class="g-input" placeholder="E-mail">
+
+                    <!-- Senha gerada -->
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <div style="flex:1;background:rgba(99,102,241,0.07);border:1px solid rgba(99,102,241,0.2);border-radius:11px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;">
+                            <span style="font-size:9px;font-weight:900;color:#818cf8;text-transform:uppercase;letter-spacing:0.08em;">Senha</span>
+                            <span id="gen-password" style="font-size:15px;font-weight:900;font-family:'Space Mono',monospace;color:#a5b4fc;letter-spacing:0.18em;">------</span>
+                        </div>
+                        <button onclick="regeneratePassword()" class="icon-btn" title="Nova senha">
+                            <i data-lucide="refresh-cw" style="width:16px;height:16px;"></i>
+                        </button>
+                    </div>
+
+                    <button class="btn btn-primary" onclick="createStudent()" style="margin-top:4px;">
+                        Cadastrar Aluno
+                    </button>
+
+                    <!-- WhatsApp preview -->
+                    <div class="wa-area" id="wa-area">
+                        <p class="wa-msg" id="wa-msg"></p>
+                        <button onclick="sendWhatsApp()" class="btn-sm" style="background:#16a34a;color:#fff;width:100%;">📲 Abrir WhatsApp</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lista de alunos -->
+            <div class="card">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+                    <p class="section-label" style="margin-bottom:0;">Alunos Cadastrados</p>
+                    <span id="student-count" style="font-size:9px;background:rgba(255,255,255,0.05);padding:3px 9px;border-radius:6px;color:var(--muted);font-weight:700;">0</span>
+                </div>
+                <div id="student-list" style="max-height:280px;overflow-y:auto;">
+                    <p style="font-size:9px;color:#3f3f46;text-align:center;padding:24px 0;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;">Nenhum aluno cadastrado</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── TAB: MURAL ───────────────────────────────── -->
+        <div class="tab-panel" id="tab-mural">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon" style="background:rgba(99,102,241,0.18);">
+                        <i data-lucide="megaphone" style="color:#818cf8;"></i>
+                    </div>
+                    <div>
+                        <p class="card-title">Mural de Avisos</p>
+                        <p class="card-sub">Banner em tempo real no app dos alunos</p>
+                    </div>
+                </div>
+
+                <textarea id="notice-text" class="g-input" rows="4"
+                    placeholder="Ex: Via Láctea subindo! Preparem o Módulo 3 🌌"></textarea>
+
+                <div style="display:flex;gap:8px;margin-top:10px;">
+                    <button class="btn btn-primary" onclick="publishNotice()" style="flex:1;">📢 Publicar Aviso</button>
+                    <button class="btn btn-ghost" onclick="clearNotice()" style="width:auto;padding:13px 18px;">Limpar</button>
+                </div>
+
+                <div class="notice-live" id="notice-live">
+                    <p style="font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:0.1em;color:#818cf8;margin-bottom:5px;">Aviso Ativo:</p>
+                    <p id="notice-live-text" style="font-size:12px;font-weight:700;color:#c7d2fe;line-height:1.5;"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── TAB: RANKING ────────────────────────────── -->
+        <div class="tab-panel" id="tab-ranking">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon" style="background:rgba(16,185,129,0.18);">
+                        <i data-lucide="trophy" style="color:#34d399;"></i>
+                    </div>
+                    <div>
+                        <p class="card-title">Leaderboard</p>
+                        <p class="card-sub" id="rank-count">0 alunos — ajuste os pontos abaixo</p>
+                    </div>
+                </div>
+                <div id="ranking-list">
+                    <div class="skeleton" style="height: 60px; border-radius: 12px; margin-bottom: 8px;"></div>
+                    <div class="skeleton" style="height: 60px; border-radius: 12px; margin-bottom: 8px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── TAB: CÉU ────────────────────────────────── -->
+        <div class="tab-panel" id="tab-ceu">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon" style="background:rgba(245,158,11,0.18);">
+                        <i data-lucide="cloud-sun" style="color:#fbbf24;"></i>
+                    </div>
+                    <div>
+                        <p class="card-title">Status do Céu</p>
+                        <p class="card-sub">Muda o tema visual no app de todos os alunos</p>
+                    </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                    <button class="sky-btn" id="sky-green" onclick="setSkyStatus('green')"
+                        style="border-color:rgba(16,185,129,0.3);color:#34d399;">
+                        <div class="sky-dot" style="background:var(--green);box-shadow:0 0 12px rgba(16,185,129,0.5);"></div>
+                        <div>
+                            <p style="font-size:11px;font-weight:900;letter-spacing:0.05em;text-transform:uppercase;">✨ Céu Limpo</p>
+                            <p style="font-size:9px;color:var(--muted);margin-top:2px;">Foco total nas missões de campo</p>
+                        </div>
+                    </button>
+
+                    <button class="sky-btn" id="sky-yellow" onclick="setSkyStatus('yellow')"
+                        style="border-color:rgba(245,158,11,0.3);color:#fbbf24;">
+                        <div class="sky-dot" style="background:var(--yellow);box-shadow:0 0 12px rgba(245,158,11,0.5);"></div>
+                        <div>
+                            <p style="font-size:11px;font-weight:900;letter-spacing:0.05em;text-transform:uppercase;">⛅ Nuvens Passando</p>
+                            <p style="font-size:9px;color:var(--muted);margin-top:2px;">Momento para teoria e fogueira</p>
+                        </div>
+                    </button>
+
+                    <button class="sky-btn" id="sky-red" onclick="setSkyStatus('red')"
+                        style="border-color:rgba(239,68,68,0.3);color:#f87171;">
+                        <div class="sky-dot" style="background:var(--red);box-shadow:0 0 12px rgba(239,68,68,0.5);"></div>
+                        <div>
+                            <p style="font-size:11px;font-weight:900;letter-spacing:0.05em;text-transform:uppercase;">🌧 Chuva / Neblina</p>
+                            <p style="font-size:9px;color:var(--muted);margin-top:2px;">Plano B — Light Painting interno</p>
+                        </div>
+                    </button>
+                </div>
+
+                <div id="sky-active-display" style="display:none;text-align:center;margin-top:18px;">
+                    <p style="font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:0.15em;color:var(--muted);">Status Enviado</p>
+                    <p id="sky-active-text" style="font-size:15px;font-weight:900;margin-top:4px;"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── TAB: PIN ────────────────────────────────── -->
+        <!-- ── TAB: AGENDA (PROGRAMAÇÃO) ────────────── -->
+        <div class="tab-panel" id="tab-agenda">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon" style="background:rgba(16,185,129,0.18);">
+                        <i data-lucide="calendar" style="color:#10b981;"></i>
+                    </div>
+                    <div>
+                        <p class="card-title">Programação do Evento</p>
+                        <p class="card-sub">Gerencie as atividades dos 3 dias</p>
+                    </div>
+                </div>
+
+                <div style="display:flex; gap:8px; margin-bottom:16px;">
+                    <button class="btn-sm agenda-day-btn active" onclick="selectAgendaDay(0)">Dia 1</button>
+                    <button class="btn-sm agenda-day-btn" onclick="selectAgendaDay(1)">Dia 2</button>
+                    <button class="btn-sm agenda-day-btn" onclick="selectAgendaDay(2)">Dia 3</button>
+                </div>
+
+                <div id="agenda-day-config" style="background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:16px;">
+                    <p class="section-label" style="margin-bottom:8px;">Data Oficial</p>
+                    <input type="date" id="agenda-date" onchange="updateAgendaDate()" 
+                        style="width:100%; background:rgba(0,0,0,0.2); border:1px solid var(--border); color:#fff; border-radius:8px; padding:8px; font-size:12px; margin-bottom:12px;">
+                    
+                    <p class="section-label" style="margin-bottom:8px;">Nova Atividade</p>
+                    <div style="display:flex; gap:8px;">
+                        <input type="time" id="agenda-time" style="width:80px; background:rgba(0,0,0,0.2); border:1px solid var(--border); color:#fff; border-radius:8px; padding:8px; font-size:12px;">
+                        <input type="text" id="agenda-task" placeholder="Nome da atividade..." style="flex:1; background:rgba(0,0,0,0.2); border:1px solid var(--border); color:#fff; border-radius:8px; padding:8px; font-size:12px;">
+                    </div>
+                    <button class="btn btn-primary" onclick="addAgendaItem()" style="margin-top:10px; width:100%; font-size:11px; padding:8px;">
+                        + Adicionar Atividade
+                    </button>
+                </div>
+
+                <div id="agenda-list" class="space-y-2">
+                    <!-- Lista de atividades renderizada via JS -->
+                </div>
+            </div>
+        </div>
+
+        <style>
+            .agenda-day-btn { background: rgba(255,255,255,0.05); color: #a1a1aa; border: 1px solid var(--border); flex: 1; }
+            .agenda-day-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+        </style>
+
+        <div class="tab-panel" id="tab-pin">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon" style="background:rgba(139,92,246,0.18);">
+                        <i data-lucide="key" style="color:#a78bfa;"></i>
+                    </div>
+                    <div>
+                        <p class="card-title">PIN de Validação</p>
+                        <p class="card-sub">Libera qualquer missão manualmente</p>
+                    </div>
+                </div>
+
+                <div class="pin-big" id="pin-display">----</div>
+
+                <button class="btn btn-primary" onclick="generateNewPin()"
+                    style="margin-top:14px;background:linear-gradient(135deg,#7c3aed,#4f46e5);">
+                    ⚡ Gerar Novo PIN
+                </button>
+
+                <p style="font-size:8px;color:var(--muted);text-align:center;margin-top:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;">
+                    O aluno digita este código no app para validar qualquer missão
+                </p>
+            </div>
+        </div>
+
+        <!-- ── TAB: GALERIA (MURAL DE FOTOS) ─────────── -->
+        <div class="tab-panel" id="tab-galeria">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon" style="background:rgba(236,72,153,0.18);">
+                        <i data-lucide="image" style="color:#f472b6;"></i>
+                    </div>
+                    <div>
+                        <p class="card-title">Mural de Fotos</p>
+                        <p class="card-sub" id="gallery-count">0 fotos enviadas</p>
+                    </div>
+                </div>
+
+                <!-- Foto em Destaque Atual -->
+                <div id="admin-mural-destaque" style="display:none;margin-bottom:14px;">
+                    <p class="section-label">Foto em Destaque Atual ⭐</p>
+                    <div style="border-radius:14px;overflow:hidden;border:2px solid rgba(251,191,36,0.45);position:relative;">
+                        <img id="admin-destaque-img" src="" alt="Destaque"
+                            style="width:100%;max-height:200px;object-fit:cover;display:block;">
+                        <div style="position:absolute;bottom:8px;right:8px;">
+                            <button onclick="clearDestaque()" class="btn-sm"
+                                style="background:rgba(239,68,68,0.25);color:#f87171;border:1px solid rgba(239,68,68,0.3);">
+                                Remover ⭐
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grid de fotos dos alunos -->
+                <div id="admin-gallery-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <div style="grid-column:1/-1;text-align:center;padding:20px 0;">
+                        <p style="font-size:9px;color:#3f3f46;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;">Aguardando fotos dos alunos...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- ── TAB: VALIDAÇÕES ────────────────────────────── -->
+        <div class="tab-panel" id="tab-validacoes">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon" style="background:rgba(139,92,246,0.18);">
+                        <i data-lucide="check-circle" style="color:#a78bfa;"></i>
+                    </div>
+                    <div>
+                        <p class="card-title">Validação Remota</p>
+                        <p class="card-sub">Aprove ou recuse fotos de missões</p>
+                    </div>
+                </div>
+                
+                <input type="text" id="val-filter" class="g-input" style="margin-bottom: 16px;" placeholder="Filtrar por aluno ou missão..." oninput="filtrarValidacoes(this.value)">
+                
+                <div id="validacoes-list">
+                    <div class="skeleton" style="height: 120px; border-radius: 12px; margin-bottom: 12px;"></div>
+                    <div class="skeleton" style="height: 120px; border-radius: 12px; margin-bottom: 12px;"></div>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /dash-content -->
+
+    <!-- Bottom nav -->
+    <nav id="admin-nav">
+        <button class="nav-tab active" id="nav-alunos" onclick="switchTab('alunos')">
+            <i data-lucide="users"></i><span>Alunos</span>
+        </button>
+        <button class="nav-tab" id="nav-validacoes" onclick="switchTab('validacoes')" style="position:relative;">
+            <i data-lucide="check-circle"></i><span>Aprovar</span>
+            <span id="badge-validacoes" style="position:absolute;top:4px;right:4px;background:#ef4444;color:#fff;font-size:8px;border-radius:10px;padding:1px 4px;display:none;font-weight:bold;">0</span>
+        </button>
+        <button class="nav-tab" id="nav-mural" onclick="switchTab('mural')">
+            <i data-lucide="megaphone"></i><span>Mural</span>
+        </button>
+        <button class="nav-tab" id="nav-ranking" onclick="switchTab('ranking')">
+            <i data-lucide="trophy"></i><span>Ranking</span>
+        </button>
+        <button class="nav-tab" id="nav-ceu" onclick="switchTab('ceu')">
+            <i data-lucide="cloud-sun"></i><span>Céu</span>
+        </button>
+        <button class="nav-tab" id="nav-pin" onclick="switchTab('pin')">
+            <i data-lucide="key"></i><span>PIN</span>
+        </button>
+        <button class="nav-tab" id="nav-agenda" onclick="switchTab('agenda')">
+            <i data-lucide="calendar"></i><span>Agenda</span>
+        </button>
+        <button class="nav-tab" id="nav-galeria" onclick="switchTab('galeria')">
+            <i data-lucide="image"></i><span>Galeria</span>
+        </button>
+    </nav>
+
+</div><!-- /admin-panel -->
+
+<script>
+// ── CONSTANTS ─────────────────────────────────────────────────
+const ADMIN_PIN = '2026';
+const APP_URL   = 'https://app-monte-universo.web.app';
+
+// ── STATE ─────────────────────────────────────────────────────
+let db           = null;
+let _genPass     = '';
+let _waPending   = {};
+let _studentsUnsub = null;
+let _settingsUnsub = null;
+let _galleryUnsub  = null;
+let _agendaUnsub   = null;
+let adminStorage   = null;
+
+let _agendaData     = { dias: [] };
+let _selectedDayIdx = 0;
+
+// ── GALLERY MANAGEMENT ────────────────────────────────────────
+function _listenGallery() {
+    if (!db) return;
+    _galleryUnsub = db.collection('galeria').orderBy('timestamp', 'desc').limit(30).onSnapshot(snap => {
+        const photos = [];
+        snap.forEach(d => photos.push({ id: d.id, ...d.data() }));
+
+        const count = photos.length;
+        const countEl = document.getElementById('gallery-count');
+        if (countEl) countEl.textContent = `${count} foto${count !== 1 ? 's' : ''} enviada${count !== 1 ? 's' : ''}`;
+
+        // Destaque
+        const highlighted = photos.find(p => p.highlighted);
+        const destaqueDiv = document.getElementById('admin-mural-destaque');
+        const destaqueImg = document.getElementById('admin-destaque-img');
+        if (highlighted && destaqueDiv && destaqueImg) {
+            destaqueImg.src = highlighted.url;
+            destaqueDiv.style.display = 'block';
+        } else if (destaqueDiv) {
+            destaqueDiv.style.display = 'none';
+        }
+
+        // Grid
+        const grid = document.getElementById('admin-gallery-grid');
+        if (!grid) return;
+
+        if (photos.length === 0) {
+            grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px 0;">
+                <p style="font-size:9px;color:#3f3f46;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;">Nenhuma foto ainda</p>
+            </div>`;
+            return;
+        }
+
+        grid.innerHTML = photos.map(p => `
+            <div style="border-radius:10px;overflow:hidden;position:relative;aspect-ratio:1;background:#111;
+                ${p.highlighted ? 'border:2px solid rgba(251,191,36,0.6);' : 'border:1px solid rgba(255,255,255,0.07);'}">
+                <img src="${p.url}" alt="${p.studentName || 'Aluno'}"
+                    style="width:100%;height:100%;object-fit:cover;display:block;">
+                <div style="position:absolute;bottom:0;left:0;right:0;
+                    background:linear-gradient(transparent,rgba(0,0,0,0.85));
+                    padding:6px;">
+                    <p style="font-size:8px;font-weight:700;color:#fff;margin:0 0 4px;
+                        white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.studentName || '?'}</p>
+                    <div style="display:flex;gap:4px;">
+                        <button onclick="highlightPhoto('${p.id}', ${!p.highlighted})"
+                            class="btn-sm"
+                            style="flex:1;background:${p.highlighted ? 'rgba(251,191,36,0.3)' : 'rgba(255,255,255,0.1)'};
+                                color:${p.highlighted ? '#fbbf24' : '#a1a1aa'};">
+                            ${p.highlighted ? '⭐ Destacada' : '☆ Destacar'}
+                        </button>
+                        <button onclick="deleteGalleryPhoto('${p.id}', '${p.storageRef || ''}')"
+                            class="btn-sm"
+                            style="background:rgba(239,68,68,0.15);color:#f87171;">🗑</button>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    });
+}
+
+async function highlightPhoto(docId, shouldHighlight) {
+    if (!db) return;
+    try {
+        // Remove destaque de todas
+        const allSnap = await db.collection('galeria').where('highlighted', '==', true).get();
+        const batch = db.batch();
+        allSnap.forEach(d => batch.update(d.ref, { highlighted: false }));
+        if (shouldHighlight) {
+            batch.update(db.collection('galeria').doc(docId), { highlighted: true });
+        }
+        await batch.commit();
+        _toast(shouldHighlight ? '⭐ Foto destacada para todos os alunos!' : 'Destaque removido');
+    } catch(e) { _toast('Erro: ' + e.message, 'error'); }
+}
+
+async function clearDestaque() {
+    if (!db) return;
+    try {
+        const snap = await db.collection('galeria').where('highlighted', '==', true).get();
+        const batch = db.batch();
+        snap.forEach(d => batch.update(d.ref, { highlighted: false }));
+        await batch.commit();
+        _toast('Destaque removido');
+    } catch(e) { _toast('Erro: ' + e.message, 'error'); }
+}
+
+async function deleteGalleryPhoto(docId, storageRef) {
+    if (!confirm('Apagar esta foto permanentemente?')) return;
+    try {
+        await db.collection('galeria').doc(docId).delete();
+        if (adminStorage && storageRef) {
+            adminStorage.ref(storageRef).delete().catch(() => {});
+        }
+        _toast('Foto removida');
+    } catch(e) { _toast('Erro: ' + e.message, 'error'); }
+}
+
+// ── VALIDAÇÕES MANAGEMENT ────────────────────────────────────────
+let _validacoesUnsub = null;
+
+function _listenValidacoes() {
+    if (!db) return;
+    _validacoesUnsub = db.collection('validacoes')
+        .where('status', '==', 'pendente')
+        .onSnapshot(snap => {
+            const valList = [];
+            snap.forEach(d => valList.push({ id: d.id, ...d.data() }));
+            
+            // Ordena mais antigo primeiro
+            valList.sort((a, b) => {
+                const ta = a.timestamp && typeof a.timestamp.toMillis === 'function' ? a.timestamp.toMillis() : 0;
+                const tb = b.timestamp && typeof b.timestamp.toMillis === 'function' ? b.timestamp.toMillis() : 0;
+                return ta - tb;
+            });
+            
+            const badgeCount = document.getElementById('badge-validacoes');
+            if (badgeCount) {
+                badgeCount.textContent = valList.length;
+                badgeCount.style.display = valList.length > 0 ? 'inline-flex' : 'none';
+            }
+            
+            window._allValidacoes = valList;
+            renderValidacoesList();
+        });
+}
+
+function filtrarValidacoes(val) {
+    window._currentValFilter = val.toLowerCase();
+    renderValidacoesList();
+}
+
+function renderValidacoesList() {
+    const list = document.getElementById('validacoes-list');
+    if (!list) return;
+    
+    let vals = window._allValidacoes || [];
+    const filter = window._currentValFilter || '';
+    if (filter) {
+        vals = vals.filter(v => 
+            (v.alunoNome && v.alunoNome.toLowerCase().includes(filter)) || 
+            (v.missaoTitulo && v.missaoTitulo.toLowerCase().includes(filter))
+        );
+    }
+    
+    if (vals.length === 0) {
+        list.innerHTML = `<p style="font-size:9px;color:#3f3f46;text-align:center;padding:24px 0;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;grid-column:1/-1;">Nenhuma validação pendente</p>`;
+        if (window.lucide) lucide.createIcons();
+        return;
+    }
+    
+    list.innerHTML = vals.map(v => `
+        <div style="background:rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.3); border-radius: 12px; padding: 14px; margin-bottom: 12px; display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+                <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+                    <div>
+                        <p style="font-size:12px;font-weight:900;color:#fff;">${v.alunoNome || 'Aluno'}</p>
+                        <p style="font-size:9px;color:#a5b4fc;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;margin-top:2px;">${v.missaoTitulo || 'Missão'}</p>
+                    </div>
+                    <span style="font-size:8px;color:var(--muted);">${v.alunoEmail}</span>
+                </div>
+                <img src="${v.fotoUrl}" onclick="adminZoomImage('${v.fotoUrl}')" style="width:100%; max-height:300px; object-fit:contain; border-radius:8px; margin-bottom:14px; background:rgba(0,0,0,0.5); cursor:pointer;" onerror="this.style.display='none'" />
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button onclick="recusarValidacao('${v.id}')" class="btn-sm" style="flex:1; background:rgba(239,68,68,0.15); color:#f87171; border: 1px solid rgba(239,68,68,0.3);">Recusar</button>
+                <button onclick="aprovarValidacao('${v.id}')" class="btn-sm" style="flex:2; background:#16a34a; color:#fff; border: 1px solid #15803d; font-size: 11px;">✅ Aprovar Missão</button>
+            </div>
+        </div>
+    `).join('');
+    
+    if (window.lucide) lucide.createIcons();
+}
+
+async function aprovarValidacao(id) {
+    if (!db) return;
+    try {
+        await db.collection('validacoes').doc(id).update({ status: 'aprovado' });
+        _toast('✅ Missão aprovada!');
+    } catch(e) { _toast('Erro: ' + e.message, 'error'); }
+}
+
+async function recusarValidacao(id) {
+    if (!db) return;
+    if (!confirm("Tem certeza que quer recusar e excluir essa foto?")) return;
+    try {
+        await db.collection('validacoes').doc(id).delete();
+        _toast('🗑 Missão recusada');
+    } catch(e) { _toast('Erro: ' + e.message, 'error'); }
+}
+
+// ── AGENDA MANAGEMENT ─────────────────────────────────────────
+function _listenAgenda() {
+    if (!db) return;
+    _agendaUnsub = db.collection('settings').doc('agenda').onSnapshot(doc => {
+        if (doc.exists) {
+            _agendaData = doc.data();
+        } else {
+            // Inicializa se não existir
+            _agendaData = { dias: [
+                { id: 'dia-1', dataISO: '', titulo: '1º Dia', atividades: [] },
+                { id: 'dia-2', dataISO: '', titulo: '2º Dia', atividades: [] },
+                { id: 'dia-3', dataISO: '', titulo: '3º Dia', atividades: [] }
+            ]};
+        }
+        _renderAgendaList();
+    });
+}
+
+function selectAgendaDay(idx) {
+    _selectedDayIdx = idx;
+    document.querySelectorAll('.agenda-day-btn').forEach((btn, i) => {
+        btn.classList.toggle('active', i === idx);
+    });
+    _renderAgendaList();
+}
+
+function _renderAgendaList() {
+    const day = _agendaData.dias[_selectedDayIdx];
+    if (!day) return;
+
+    // Atualiza campo de data
+    const dateInput = document.getElementById('agenda-date');
+    if (dateInput) dateInput.value = day.dataISO || '';
+
+    const list = document.getElementById('agenda-list');
+    if (!list) return;
+
+    if (!day.atividades || day.atividades.length === 0) {
+        list.innerHTML = `<p style="font-size:10px; color:var(--muted); text-align:center; padding:10px;">Nenhuma atividade cadastrada para este dia.</p>`;
+        return;
+    }
+
+    // Ordena por hora
+    const sorted = [...day.atividades].sort((a, b) => a.hora.localeCompare(b.hora));
+
+    list.innerHTML = sorted.map((item, idx) => `
+        <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:10px; padding:8px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <div style="flex:1;">
+                <span style="font-size:11px; font-weight:900; color:var(--accent); margin-right:8px;">${item.hora}</span>
+                <span style="font-size:11px; color:#fff;">${item.nome}</span>
+            </div>
+            <button onclick="removeAgendaItem(${_selectedDayIdx}, ${day.atividades.indexOf(item)})" 
+                style="background:none; border:none; color:#f87171; cursor:pointer; padding:4px;">
+                <i data-lucide="x" style="width:14px; height:14px;"></i>
+            </button>
+        </div>
+    `).join('');
+
+    if (window.lucide) lucide.createIcons();
+}
+
+async function updateAgendaDate() {
+    const date = document.getElementById('agenda-date').value;
+    _agendaData.dias[_selectedDayIdx].dataISO = date;
+    await _saveAgenda();
+}
+
+async function addAgendaItem() {
+    const time = document.getElementById('agenda-time').value;
+    const task = document.getElementById('agenda-task').value;
+
+    if (!time || !task) {
+        _toast('Preencha hora e nome da atividade', 'error');
+        return;
+    }
+
+    if (!_agendaData.dias[_selectedDayIdx].atividades) {
+        _agendaData.dias[_selectedDayIdx].atividades = [];
+    }
+
+    _agendaData.dias[_selectedDayIdx].atividades.push({ hora: time, nome: task });
+    
+    // Limpa campos
+    document.getElementById('agenda-task').value = '';
+    
+    await _saveAgenda();
+    _toast('Atividade adicionada!');
+}
+
+async function removeAgendaItem(dayIdx, itemIdx) {
+    _agendaData.dias[dayIdx].atividades.splice(itemIdx, 1);
+    await _saveAgenda();
+}
+
+async function _saveAgenda() {
+    if (!db) return;
+    try {
+        await db.collection('settings').doc('agenda').set(_agendaData);
+    } catch(e) {
+        _toast('Erro ao salvar agenda: ' + e.message, 'error');
+    }
+}
+
+// ── FIREBASE ──────────────────────────────────────────────────
+function initFirebase() {
+    const cfg = window.firebaseConfig;
+    if (!window.firebase || !cfg || cfg.apiKey === 'SUA_API_KEY') {
+        _toast('⚠️ Firebase não configurado', 'error'); return;
+    }
+    try { window.firebase.initializeApp(cfg); }
+    catch(e) { if (!e.message?.includes('already')) console.warn(e); }
+
+    db = window.firebase.firestore();
+    adminStorage = window.firebase.storage();
+    console.log('🔥 Admin Firebase + Storage conectado');
+    _listenAgenda();
+    _listenStudents();
+    _listenSettings();
+    _listenGallery();
+    _listenValidacoes();
+}
+
+// ── PIN GATE ──────────────────────────────────────────────────
+let _pinBuf = '';
+
+function pinInsert(d) {
+    if (_pinBuf.length >= 4) return;
+    _pinBuf += d;
+    const dot = document.getElementById(`pd-${_pinBuf.length - 1}`);
+    if (dot) dot.classList.add('filled');
+    if (_pinBuf.length === 4) setTimeout(_checkPin, 220);
+}
+function pinDelete() {
+    if (!_pinBuf.length) return;
+    const dot = document.getElementById(`pd-${_pinBuf.length - 1}`);
+    if (dot) dot.classList.remove('filled');
+    _pinBuf = _pinBuf.slice(0, -1);
+}
+function pinClear() {
+    _pinBuf = '';
+    document.querySelectorAll('.pin-dot').forEach(d => d.classList.remove('filled','error'));
+}
+function _checkPin() {
+    if (_pinBuf === ADMIN_PIN) {
+        localStorage.setItem('adminAuth', ADMIN_PIN);
+        document.getElementById('pin-gate').style.display = 'none';
+        _showDashboard();
+    } else {
+        document.querySelectorAll('.pin-dot').forEach(d => {
+            d.classList.remove('filled'); d.classList.add('error');
+        });
+        _pinBuf = '';
+        navigator.vibrate?.([ 80, 40, 80 ]);
+        setTimeout(() => document.querySelectorAll('.pin-dot').forEach(d => d.classList.remove('error')), 500);
+    }
+}
+function _showDashboard() {
+    const p = document.getElementById('admin-panel');
+    p.classList.add('active');
+    initFirebase();
+    generatePassword();
+    if (window.lucide) lucide.createIcons();
+    
+    try {
+        const lastTab = sessionStorage.getItem('adminActiveTab');
+        if (lastTab) switchTab(lastTab);
+    } catch(e) {}
+}
+function adminLogout() {
+    localStorage.removeItem('adminAuth');
+    location.reload();
+}
+
+// ── TAB NAVIGATION ────────────────────────────────────────────
+function switchTab(name) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-' + name)?.classList.add('active');
+    document.getElementById('nav-' + name)?.classList.add('active');
+    
+    try { sessionStorage.setItem('adminActiveTab', name); } catch(e) {}
+}
+
+// ── PASSWORD GENERATOR ────────────────────────────────────────
+function generatePassword() {
+    const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    _genPass = Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    const el = document.getElementById('gen-password');
+    if (el) el.textContent = _genPass;
+}
+function regeneratePassword() {
+    generatePassword();
+    document.getElementById('wa-area').style.display = 'none';
+}
+
+// ── STUDENT MANAGEMENT ────────────────────────────────────────
+async function createStudent() {
+    const name  = document.getElementById('new-name').value.trim();
+    const email = document.getElementById('new-email').value.trim();
+    if (!name || !email) { _toast('Preencha nome e e-mail', 'error'); return; }
+    if (!_genPass)        { _toast('Gere uma senha primeiro', 'error'); return; }
+    if (!db)              { _toast('Firebase não conectado', 'error'); return; }
+
+    try {
+        await db.collection('students').doc(email).set({
+            name, email, password: _genPass, points: 0,
+            registeredAt: window.firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        _waPending = { name, email, pass: _genPass };
+        const msg = `🌌 Olá, ${name}!\n\nSeu acesso ao Workshop de Astrofotografia foi criado.\n\n📲 App: ${APP_URL}\n📧 E-mail: ${email}\n🔑 Senha: ${_genPass}\n\nBem-vindo(a) ao Monte Universo! 🚀`;
+        document.getElementById('wa-msg').textContent = msg;
+        document.getElementById('wa-area').style.display = 'block';
+
+        document.getElementById('new-name').value  = '';
+        document.getElementById('new-email').value = '';
+        _toast(`✅ ${name} cadastrado!`);
+    } catch(e) {
+        console.error(e);
+        _toast('Erro: ' + e.message, 'error');
+    }
+}
+
+function sendWhatsApp() {
+    if (!_waPending.name) return;
+    const msg = `🌌 Olá, ${_waPending.name}!\n\nSeu acesso ao Workshop de Astrofotografia foi criado.\n\n📲 App: ${APP_URL}\n📧 E-mail: ${_waPending.email}\n🔑 Senha: ${_waPending.pass}\n\nBem-vindo(a) ao Monte Universo! 🚀`;
+    window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+}
+
+async function deleteStudent(email) {
+    if (!confirm(`Remover ${email}?`)) return;
+    try { await db.collection('students').doc(email).delete(); _toast('Aluno removido'); }
+    catch(e) { _toast('Erro: ' + e.message, 'error'); }
+}
+
+async function adjustScore(email, delta) {
+    if (!db) return;
+    try {
+        const ref = db.collection('students').doc(email);
+        await db.runTransaction(async tx => {
+            const doc = await tx.get(ref);
+            if (!doc.exists) return;
+            const pts = Math.max(0, (doc.data().points || 0) + delta);
+            tx.update(ref, { points: pts });
+        });
+    } catch(e) { console.error(e); }
+}
+
+function _listenStudents() {
+    if (!db) return;
+    _studentsUnsub = db.collection('students').onSnapshot(snap => {
+        const count = snap.size;
+        const students = [];
+        snap.forEach(d => students.push({ id: d.id, ...d.data() }));
+
+        // Update counts
+        document.getElementById('student-count').textContent = count;
+        document.getElementById('rank-count').textContent = `${count} aluno${count !== 1 ? 's' : ''}`;
+
+        if (count === 0) {
+            document.getElementById('student-list').innerHTML  = '<p style="font-size:9px;color:#3f3f46;text-align:center;padding:24px 0;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;">Nenhum aluno cadastrado</p>';
+            document.getElementById('ranking-list').innerHTML  = '<p style="font-size:9px;color:#3f3f46;text-align:center;padding:24px 0;font-weight:700;text-transform:uppercase;">Aguardando alunos...</p>';
+            return;
+        }
+
+        // Student list (alphabetical)
+        const byName = [...students].sort((a,b) => (a.name||'').localeCompare(b.name||''));
+        document.getElementById('student-list').innerHTML = byName.map(s => `
+            <div class="s-row">
+                <div style="flex:1;min-width:0;">
+                    <p class="s-name">${s.name || 'Aluno'}</p>
+                    <p class="s-email">${s.id}</p>
+                </div>
+                <span class="s-pass">${s.password || '------'}</span>
+                <button onclick="deleteStudent('${s.id}')" style="background:none;border:none;color:#3f3f46;cursor:pointer;padding:4px;font-size:14px;">🗑</button>
+            </div>
+        `).join('');
+
+        // Ranking (by points)
+        const byPts = [...students].sort((a,b) => (b.points||0) - (a.points||0));
+        const medals = ['🥇','🥈','🥉'];
+        document.getElementById('ranking-list').innerHTML = byPts.map((s, i) => `
+            <div class="s-row">
+                <span style="font-size:15px;width:26px;text-align:center;flex-shrink:0;">${medals[i] || (i+1)+'.'}</span>
+                <div style="flex:1;min-width:0;">
+                    <p class="s-name">${s.name || 'Aluno'}</p>
+                </div>
+                <span class="s-pts">${s.points || 0}</span>
+                <div style="display:flex;gap:5px;flex-shrink:0;">
+                    <button onclick="adjustScore('${s.id}',-10)" class="btn-sm" style="background:rgba(239,68,68,0.15);color:#ef4444;">−</button>
+                    <button onclick="adjustScore('${s.id}', 10)" class="btn-sm" style="background:rgba(16,185,129,0.15);color:#10b981;">+</button>
+                </div>
+            </div>
+        `).join('');
+    });
+}
+
+// ── NOTICES ───────────────────────────────────────────────────
+async function publishNotice() {
+    const text = document.getElementById('notice-text').value.trim();
+    if (!text) { _toast('Escreva um aviso primeiro', 'error'); return; }
+    if (!db)   { _toast('Firebase não conectado', 'error'); return; }
+    try {
+        await db.collection('settings').doc('global').set({
+            bannerMessage: text,
+            updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        _toast('📢 Aviso publicado!');
+    } catch(e) { _toast('Erro: ' + e.message, 'error'); }
+}
+
+async function clearNotice() {
+    if (!db) return;
+    try {
+        await db.collection('settings').doc('global').set({
+            bannerMessage: '',
+            updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        document.getElementById('notice-text').value = '';
+        _toast('Aviso removido');
+    } catch(e) { console.error(e); }
+}
+
+// ── SKY STATUS ────────────────────────────────────────────────
+async function setSkyStatus(status) {
+    if (!db) { _toast('Firebase não conectado', 'error'); return; }
+    try {
+        await db.collection('settings').doc('global').set({
+            skyStatus: status,
+            updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        _updateSkyUI(status);
+        _toast('🌤 Status atualizado!');
+    } catch(e) { _toast('Erro: ' + e.message, 'error'); }
+}
+
+function _updateSkyUI(status) {
+    document.querySelectorAll('.sky-btn').forEach(b => {
+        b.style.opacity = '0.45'; b.classList.remove('active-sky');
+    });
+    const btn = document.getElementById('sky-' + status);
+    if (btn) { btn.style.opacity = '1'; btn.classList.add('active-sky'); }
+    const labels = { green: '✨ Céu Limpo', yellow: '⛅ Nuvens Passando', red: '🌧 Chuva / Neblina' };
+    const colors = { green: '#34d399', yellow: '#fbbf24', red: '#f87171' };
+    const d = document.getElementById('sky-active-display');
+    const t = document.getElementById('sky-active-text');
+    if (d) d.style.display = 'block';
+    if (t) { t.textContent = labels[status] || status; t.style.color = colors[status] || '#fff'; }
+}
+
+// ── VALIDATION PIN ────────────────────────────────────────────
+async function generateNewPin() {
+    const pin = Math.floor(1000 + Math.random() * 9000).toString();
+    if (db) {
+        try {
+            await db.collection('settings').doc('global').set({
+                validationPin: pin,
+                updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+        } catch(e) { console.error(e); }
+    }
+    document.getElementById('pin-display').textContent = pin;
+    _toast(`🔐 PIN ${pin} ativo!`);
+}
+
+// ── SETTINGS LISTENER ─────────────────────────────────────────
+function _listenSettings() {
+    if (!db) return;
+    _settingsUnsub = db.collection('settings').doc('global').onSnapshot(doc => {
+        if (!doc.exists) return;
+        const data = doc.data();
+
+        // PIN
+        if (data.validationPin) {
+            const el = document.getElementById('pin-display');
+            if (el && el.textContent === '----') el.textContent = data.validationPin;
+        }
+        // Sky
+        if (data.skyStatus) _updateSkyUI(data.skyStatus);
+
+        // Notice
+        const live = document.getElementById('notice-live');
+        const liveText = document.getElementById('notice-live-text');
+        if (data.bannerMessage) {
+            if (live) live.style.display = 'block';
+            if (liveText) liveText.textContent = data.bannerMessage;
+        } else {
+            if (live) live.style.display = 'none';
+        }
+    });
+}
+
+// ── TOAST ─────────────────────────────────────────────────────
+function _toast(msg, type = 'success') {
+    let t = document.getElementById('_admin_toast');
+    if (!t) {
+        t = document.createElement('div');
+        t.id = '_admin_toast';
+        Object.assign(t.style, {
+            position:'fixed', top:'18px', left:'50%', transform:'translateX(-50%)',
+            padding:'9px 18px', borderRadius:'999px', fontSize:'11px', fontWeight:'900',
+            zIndex:'200', transition:'opacity 0.3s', pointerEvents:'none',
+            maxWidth:'90vw', textAlign:'center', color:'#fff', whiteSpace:'nowrap',
+            fontFamily:'var(--font)'
+        });
+        document.body.appendChild(t);
+    }
+    t.style.background = type === 'error' ? '#dc2626' : '#16a34a';
+    t.textContent = msg;
+    t.style.opacity = '1';
+    clearTimeout(t._t);
+    t._t = setTimeout(() => t.style.opacity = '0', 3000);
+}
+
+// ── INIT ──────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+    if (localStorage.getItem('adminAuth') === ADMIN_PIN) {
+        document.getElementById('pin-gate').style.display = 'none';
+        _showDashboard();
+    }
+    if (window.lucide) lucide.createIcons();
+});
+
+// ── ZOOM IMAGE MODAL ──────────────────────────────────────────
+function adminZoomImage(url) {
+    let modal = document.getElementById('admin-image-zoom-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'admin-image-zoom-modal';
+        Object.assign(modal.style, {
+            display: 'none', position: 'fixed', inset: '0', zIndex: '9999',
+            background: 'rgba(0,0,0,0.95)', flexDirection: 'column',
+            alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+        });
+        modal.onclick = () => modal.style.display = 'none';
+        modal.innerHTML = `
+            <img id="admin-image-zoom-img" src="" style="max-width:95vw; max-height:95vh; object-fit:contain; border-radius:8px;" />
+            <p style="position:absolute; bottom:20px; color:#a5b4fc; font-size:10px; text-transform:uppercase; letter-spacing:1px; font-weight:bold;">Toque para fechar</p>
+        `;
+        document.body.appendChild(modal);
+    }
+    const img = document.getElementById('admin-image-zoom-img');
+    if (img) img.src = url;
+    modal.style.display = 'flex';
+}
+</script>
+
+</body>
+</html>

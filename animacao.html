@@ -1,0 +1,20 @@
+
+        <!-- Modal Animação Maestria -->
+        <div id="modal-maestria-anim" class="hidden fixed inset-0 z-[200] flex flex-col items-center justify-center p-4 bg-black/95 backdrop-blur-xl transition-opacity duration-1000 opacity-0">
+            <!-- Efeitos de luz -->
+            <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-yellow-500/20 via-transparent to-transparent pointer-events-none"></div>
+            
+            <div class="relative transform scale-50 transition-transform duration-1000 ease-out z-10 w-full max-w-sm flex flex-col items-center" id="modal-maestria-anim-content">
+                <p class="text-[10px] text-yellow-500 uppercase tracking-widest font-black mb-4 text-center animate-pulse">✨ Nova Maestria Desbloqueada ✨</p>
+                <div class="w-48 h-48 rounded-full border-4 border-yellow-400 p-2 bg-black shadow-[0_0_80px_rgba(250,204,21,0.6)] mb-6 relative">
+                    <div class="absolute inset-0 rounded-full border border-white/50 animate-ping"></div>
+                    <img src="" id="modal-maestria-anim-img" class="w-full h-full object-cover rounded-full shadow-inner">
+                </div>
+                <h2 class="text-3xl font-black text-white uppercase tracking-widest mb-2 text-center drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]" id="modal-maestria-anim-title">Olho de Falcão</h2>
+                <p class="text-[10px] text-zinc-300 text-center uppercase tracking-widest font-bold mb-8">Troféu: Especialista do Módulo (Eixo B)</p>
+                
+                <button onclick="fecharAnimacaoMaestria()" class="bg-white text-black font-black uppercase tracking-widest px-8 py-3 rounded-full hover:bg-zinc-200 transition shadow-[0_0_30px_rgba(255,255,255,0.5)]">
+                    Continuar Expedição
+                </button>
+            </div>
+        </div>

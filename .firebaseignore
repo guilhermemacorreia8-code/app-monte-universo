@@ -1,0 +1,32 @@
+# Arquivos de configuração e build — não enviar para o Hosting
+firebase.json
+.firebaseignore
+.firebaserc
+.gitignore
+.git
+
+# Scripts de manutenção e debug
+fix_accents.ps1
+fix_accents.py
+fix_encoding.ps1
+fix_template.ps1
+fix_template.ps1
+rebuild.js
+firebase-debug.log
+lt_error.txt
+lt_output.txt
+
+# Documentos internos
+blueprint.md
+README.md
+GEMINI.md
+
+# Node modules
+node_modules
+
+# PDFs internos (reservas, vouchers)
+reserva.pdf
+voucher_carro.pdf
+
+# Animações de teste
+animacao.html
