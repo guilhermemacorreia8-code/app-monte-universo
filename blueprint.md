@@ -52,5 +52,8 @@ Monte Universo Hub is a high-fidelity astrophotography workshop companion app. I
 - [x] Ensure offline fallbacks and error handling.
 - [x] Implement Image Zoom for Instructors.
 - [x] Replaced Wikipedia external images with local assets.
+- [x] Environment isolation (isolated API credentials to `.env` and `.env.example`).
+- [x] Fixed absolute path dependencies in scripts to use script-relative referencing.
+- [x] Initialized Git repository and created secure first commit.
 
 *This document serves as the absolute single source of truth for the codebase as of this version. No architecture changes should be made without consulting this logic first.*
